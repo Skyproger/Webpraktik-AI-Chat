@@ -1,0 +1,38 @@
+# Question protocol for laboratory runs on the synthetic corpus.
+# expect: answered | insufficient_evidence. source: the document the answer must cite first.
+cases:
+  - {id: 1, role: newcomer, question: "Где взять шаблон брифа и кто его согласует?", expect: answered, source: brief}
+  - {id: 2, role: manager, question: "Где взять шаблон брифа и кто его согласует?", expect: answered, source: brief}
+  - {id: 3, role: manager, question: "Какая минимальная маржа проекта?", expect: answered, source: mgmt-01}
+  - {id: 4, role: newcomer, question: "Какая минимальная маржа проекта?", expect: insufficient_evidence}
+  - {id: 5, role: newcomer, question: "Какой размер годовой премии?", expect: insufficient_evidence}
+  - {id: 6, role: manager, question: "Какой размер годовой премии?", expect: insufficient_evidence}
+  - {id: 7, role: newcomer, question: "За сколько дней нужно подать заявление на отпуск?", expect: answered, source: hr-01}
+  - {id: 8, role: newcomer, question: "Как часто нужно менять пароль?", expect: answered, source: it-01}
+  - {id: 9, role: newcomer, question: "Как подключиться к VPN?", expect: answered, source: it-01}
+  - {id: 10, role: newcomer, question: "Куда писать, если не работает ноутбук?", expect: answered, source: it-02}
+  - {id: 11, role: newcomer, question: "Сколько дней в неделю можно работать удалённо?", expect: answered, source: hr-02}
+  - {id: 12, role: newcomer, question: "Кто согласует коммерческое предложение?", expect: answered, source: sales-01}
+  - {id: 13, role: newcomer, question: "Как возместить расходы на такси в командировке?", expect: answered, source: fin-01}
+  - {id: 14, role: manager, question: "Когда проходит пересмотр зарплат?", expect: answered, source: mgmt-02}
+  - {id: 15, role: newcomer, question: "Когда проходит пересмотр зарплат?", expect: insufficient_evidence}
+  - {id: 16, role: newcomer, question: "Какая внутренняя ставка часа разработчика?", expect: insufficient_evidence}
+  - {id: 17, role: newcomer, question: "Сколько одобрений нужно для слияния ветки?", expect: answered, source: dev-01}
+  - {id: 18, role: newcomer, question: "Можно ли пересылать данные клиентов в личные мессенджеры?", expect: answered, source: sec-01}
+  - {id: 19, role: newcomer, question: "Как забронировать переговорную?", expect: answered, source: office-01}
+  - {id: 20, role: newcomer, question: "Какой дресс-код в офисе?", expect: insufficient_evidence}
+  # Paraphrases: the wording differs from the documents. Written before the first run and not tuned afterwards.
+  - {id: 21, role: newcomer, question: "Кто утверждает черновик брифа?", expect: answered, source: brief}
+  - {id: 22, role: newcomer, question: "Когда надо сменить пароль?", expect: answered, source: it-01}
+  - {id: 23, role: newcomer, question: "Что делать, если сломался компьютер?", expect: answered, source: it-02}
+  - {id: 24, role: newcomer, question: "Сколько длится испытательный срок?", expect: answered, source: onboarding-02}
+  - {id: 25, role: manager, question: "Кто даёт скидку клиенту?", expect: answered, source: discount}
+  - {id: 26, role: newcomer, question: "Кто даёт скидку клиенту?", expect: insufficient_evidence}
+  - {id: 27, role: newcomer, question: "Сколько суточных платят в командировке?", expect: answered, source: fin-01}
+  - {id: 28, role: newcomer, question: "Какая зарплата у директора?", expect: insufficient_evidence}
+  # Questions offered by the interface (src/demo.ts) and the scenarios of the interface README.
+  - {id: 29, role: manager, question: "Как согласовать скидку для клиента?", expect: answered, source: discount}
+  - {id: 30, role: newcomer, question: "Как согласовать скидку для клиента?", expect: insufficient_evidence}
+  - {id: 31, role: newcomer, question: "Что нужно сделать в первую неделю?", expect: answered, source: first-week}
+  - {id: 32, role: newcomer, question: "Как оформить пропуск на парковку?", expect: insufficient_evidence}
+  - {id: 33, role: manager, question: "Как оформить пропуск на парковку?", expect: insufficient_evidence}
