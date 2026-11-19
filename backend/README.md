@@ -26,7 +26,7 @@ secrets are stored in the repository.
 - Two answer modes behind one interface (`Answerer`):
   - `extractive` (default): no model. The answer is assembled from sentences of the found document.
   - `openai_compatible`: a model behind an OpenAI-compatible `/chat/completions` endpoint.
-    Covered by tests against a fake endpoint. **Not yet run against a real model.**
+    Checked by hand with `t-tech/T-lite-it-2.1` in Ollama on 5 questions; the full protocol has not been run with a model yet.
 
 Limits are listed at the end of this file.
 
@@ -79,7 +79,7 @@ To switch the user, open `/login` again and choose the other account. The previo
 ## Verify
 
 ```bash
-./mvnw test                                        # 36 tests
+./mvnw test                                        # 42 tests
 java -jar target/assistant-backend.jar eval        # question protocol, Markdown report to stdout
 ```
 
@@ -224,16 +224,28 @@ any change in `corpus/`.
 
 ## Connecting a model
 
+Example for [Ollama](https://ollama.com) on the same machine:
+
 ```bash
 LLM_PROVIDER=openai_compatible
-LLM_BASE_URL=http://127.0.0.1:8081/v1
-LLM_MODEL=<model name>
+LLM_BASE_URL=http://127.0.0.1:11434/v1
+LLM_MODEL=t-tech/T-lite-it-2.1:q8_0
 ```
 
-The model receives only the passages found for the caller's role. Its answer is shown only when it
-quotes one of those passages verbatim; otherwise the user gets a refusal. A timeout, an HTTP error
-or a malformed reply gives `503 model_unavailable`. The interface aborts a request after 15 seconds,
-so `LLM_TIMEOUT_S` defaults to 12.
+Step-by-step setup on Windows 11 with an NVIDIA GPU (in Russian): [docs/windows-local-model.md](docs/windows-local-model.md).
+
+- The model receives only the passages found for the caller's role.
+- An answer is shown only when the model quotes one of those passages verbatim; otherwise the user
+  gets a refusal.
+- The server then drops every sentence of the answer that the verified quotes do not support: at
+  least 60 % of the sentence's terms and every number in it must occur in the quotes. When no
+  sentence passes, the answer is the quotes themselves. The check is lexical; it catches added
+  statements and changed figures, not every distortion.
+- A timeout, an HTTP error or a malformed reply gives `503 model_unavailable`. The interface aborts
+  a request after 15 seconds, so `LLM_TIMEOUT_S` defaults to 12.
+- At start the server sends the model one short request, so that a local model server loads the
+  model before the first question, and prints `Model ... is ready` or the reason it is not.
+- `eval` counts a failed question as a model failure in the report and continues.
 
 `LLM_BASE_URL` decides where document passages are sent. Pointing it at an external service sends
 them outside the machine; for a closed contour it must be a local endpoint.

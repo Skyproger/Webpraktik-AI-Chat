@@ -2,6 +2,7 @@ package ru.webpraktik.assistant;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.core.env.Environment;
 
@@ -15,9 +16,23 @@ public class AssistantApplication {
         String command = args.length > 0 && !args[0].startsWith("-") ? args[0] : "serve";
         switch (command) {
             case "serve" -> {
-                Settings settings = SpringApplication.run(AssistantApplication.class, args).getBean(Settings.class);
+                ConfigurableApplicationContext context = SpringApplication.run(AssistantApplication.class, args);
+                Settings settings = context.getBean(Settings.class);
                 if (settings.demoPasswordGenerated) {
                     System.out.println("DEMO_PASSWORD is not set. Generated password for this run: " + settings.demoPassword);
+                }
+                if (settings.llmProvider.equals(Settings.PROVIDER_OPENAI)) {
+                    Answerer answerer = context.getBean(Answerer.class);
+                    Thread warmUp = new Thread(() -> {
+                        try {
+                            System.out.println("Model " + settings.llmModel + " is ready (" + answerer.warmUp() + " ms).");
+                        } catch (Answerer.ModelException e) {
+                            System.out.println("Model " + settings.llmModel + " at " + settings.llmBaseUrl
+                                    + " is not ready: " + e.getMessage() + ". Questions will get 503 model_unavailable.");
+                        }
+                    }, "model-warm-up");
+                    warmUp.setDaemon(true);
+                    warmUp.start();
                 }
             }
             case "ask", "eval" -> System.exit(Cli.run(command, args));

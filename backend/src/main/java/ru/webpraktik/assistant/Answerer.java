@@ -26,5 +26,13 @@ public interface Answerer {
 
     String name();
 
+    /**
+     * Make the answerer ready for the first question, e.g. let a local model server load the model.
+     * Returns the time it took in milliseconds; throws ModelException when the model is not reachable.
+     */
+    default long warmUp() {
+        return 0;
+    }
+
     Draft answer(String question, List<Store.Passage> passages, List<String> queryTerms, Map<String, Double> weights);
 }
