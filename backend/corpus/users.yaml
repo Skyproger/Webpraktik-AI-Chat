@@ -1,0 +1,8 @@
+# Synthetic demo accounts. The password is one for all accounts and comes from DEMO_PASSWORD.
+users:
+  - login: newcomer
+    name: Анна Новикова
+    role: newcomer
+  - login: manager
+    name: Олег Руднев
+    role: manager
