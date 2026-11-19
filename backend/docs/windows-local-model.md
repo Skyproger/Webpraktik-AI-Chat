@@ -4,7 +4,7 @@
 Всё работает на этом компьютере. Вопросы и тексты документов никуда не уходят.
 
 Модель: `t-tech/T-lite-it-2.1` от Т-Банка, лицензия Apache 2.0, 8 млрд параметров.
-Мы берём вариант `q8_0`, файл весит 8,1 ГБ.
+Мы берём вариант `Q8_0` с Hugging Face, файл весит 8,7 ГБ.
 Модель запускает программа [Ollama](https://ollama.com). Наш сервер обращается к Ollama по адресу
 `http://127.0.0.1:11434/v1`.
 
@@ -27,13 +27,16 @@ node -v           # 22.12 или новее
 ollama -v
 ```
 
-## 2. Скачать модель (один раз, 8,1 ГБ)
+## 2. Скачать модель (один раз, 8,7 ГБ)
 
 ```powershell
-ollama pull t-tech/T-lite-it-2.1:q8_0
-ollama run t-tech/T-lite-it-2.1:q8_0 "Ответь одним словом: столица России?"
+ollama pull hf.co/t-tech/T-lite-it-2.1-GGUF:Q8_0
+ollama run hf.co/t-tech/T-lite-it-2.1-GGUF:Q8_0 "Ответь одним словом: столица России?"
 ollama ps
 ```
+
+Модель качается с Hugging Face: сервер моделей Ollama (`registry.ollama.ai`) у нас не отвечал
+(`TLS handshake timeout`).
 
 В колонке `PROCESSOR` команда `ollama ps` должна показать `100% GPU`.
 Если там `CPU`, обнови драйвер NVIDIA.
@@ -52,7 +55,7 @@ setx OLLAMA_KEEP_ALIVE 24h
 ```powershell
 git clone https://github.com/Skyproger/GRANT.git
 cd GRANT
-git checkout backend
+git switch backend
 npm ci
 Set-Content .env.local "VITE_ASK_URL=/api/ask"
 npm run build
@@ -73,7 +76,7 @@ DEMO_PASSWORD=<придумай пароль для демо-аккаунтов>
 FRONTEND_DIST=../dist
 LLM_PROVIDER=openai_compatible
 LLM_BASE_URL=http://127.0.0.1:11434/v1
-LLM_MODEL=t-tech/T-lite-it-2.1:q8_0
+LLM_MODEL=hf.co/t-tech/T-lite-it-2.1-GGUF:Q8_0
 ```
 
 Собери сервер:
@@ -90,7 +93,7 @@ Ollama должна работать (значок в трее). Из папки
 java -jar target\assistant-backend.jar
 ```
 
-Дождись строки `Model t-tech/T-lite-it-2.1:q8_0 is ready`. При старте сервер задаёт модели один
+Дождись строки `Model hf.co/t-tech/T-lite-it-2.1-GGUF:Q8_0 is ready`. При старте сервер задаёт модели один
 короткий вопрос. Так модель загружается заранее, и первый вопрос пользователя не ждёт.
 
 Открой <http://127.0.0.1:8080/>. Аккаунты: `newcomer` (новичок) и `manager` (менеджер),

@@ -229,7 +229,7 @@ Example for [Ollama](https://ollama.com) on the same machine:
 ```bash
 LLM_PROVIDER=openai_compatible
 LLM_BASE_URL=http://127.0.0.1:11434/v1
-LLM_MODEL=t-tech/T-lite-it-2.1:q8_0
+LLM_MODEL=hf.co/t-tech/T-lite-it-2.1-GGUF:Q8_0
 ```
 
 Step-by-step setup on Windows 11 with an NVIDIA GPU (in Russian): [docs/windows-local-model.md](docs/windows-local-model.md).
