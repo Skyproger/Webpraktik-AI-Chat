@@ -75,6 +75,43 @@ class ModelTest {
     }
 
     @Test
+    void sentenceWithoutSupportInTheQuotesIsDropped() {
+        reply = completion("""
+                {"answerable": true, "answer": "Шаблон брифа находится в разделе «Маркетинг» базы знаний. Согласованный бриф проверяет команда маркетинга.", "citations": [{"fragment": 1, "quote": "Шаблон брифа находится в разделе «Маркетинг» базы знаний."}]}""");
+        assertThat(assistant().ask(TestSupport.Q_BRIEF, "newcomer").answer())
+                .isEqualTo("Шаблон брифа находится в разделе «Маркетинг» базы знаний.");
+    }
+
+    @Test
+    void answerWithoutAnySupportedSentenceIsReplacedByTheQuotes() {
+        reply = completion("""
+                {"answerable": true, "answer": "Обратитесь в бухгалтерию за формой.", "citations": [{"fragment": 1, "quote": "Шаблон брифа находится в разделе «Маркетинг» базы знаний."}]}""");
+        assertThat(assistant().ask(TestSupport.Q_BRIEF, "newcomer").answer())
+                .isEqualTo("Шаблон брифа находится в разделе «Маркетинг» базы знаний.");
+    }
+
+    @Test
+    void sentenceWithANumberAbsentFromTheQuotesIsDropped() {
+        List<Answerer.Citation> quotes = List.of(new Answerer.Citation(0, "Пароль меняют каждые 90 дней."));
+        assertThat(OpenAiCompatibleAnswerer.grounded("Пароль меняют каждые 60 дней.", quotes))
+                .isEqualTo("Пароль меняют каждые 90 дней.");
+        assertThat(OpenAiCompatibleAnswerer.grounded("Пароль меняют раз в 90 дней.", quotes))
+                .isEqualTo("Пароль меняют раз в 90 дней.");
+    }
+
+    @Test
+    void severalJsonObjectsInOneReplyAreMerged() {
+        reply = completion("""
+                {"answerable": true, "answer": "Шаблон брифа находится в разделе «Маркетинг» базы знаний.", "citations": [{"fragment": 1, "quote": "Шаблон брифа находится в разделе «Маркетинг» базы знаний."}]}
+                {"answerable": true, "answer": "Бриф согласует руководитель направления.", "citations": [{"fragment": 2, "quote": "Заполненный бриф согласует руководитель направления."}]}""");
+        Assistant.AskResult result = assistant().ask(TestSupport.Q_BRIEF, "newcomer");
+        assertThat(result.answer()).isEqualTo(
+                "Шаблон брифа находится в разделе «Маркетинг» базы знаний. Бриф согласует руководитель направления.");
+        assertThat(result.sources()).extracting(Assistant.Source::documentId).containsExactly("brief");
+        assertThat(result.sources().get(0).excerpt()).contains("согласует руководитель направления");
+    }
+
+    @Test
     void answerWithoutVerifiableQuoteIsRefused() {
         reply = completion("""
                 {"answerable": true, "answer": "Шаблон выдаёт бухгалтерия.", "citations": [{"fragment": 1, "quote": "Шаблон выдаёт бухгалтерия."}]}""");
@@ -101,6 +138,30 @@ class ModelTest {
             assertThatThrownBy(() -> assistant().ask(TestSupport.Q_BRIEF, "newcomer"))
                     .as(broken).isInstanceOf(Answerer.ModelException.class);
         }
+    }
+
+    @Test
+    void protocolRunCountsModelFailuresAndContinues() {
+        status = 500;
+        reply = "{}";
+        List<Cli.Case> cases = List.of(new Cli.Case("a", "newcomer", TestSupport.Q_BRIEF, Assistant.STATUS_ANSWERED, "brief"),
+                new Cli.Case("b", "newcomer", TestSupport.Q_BRIEF, Assistant.STATUS_ANSWERED, "brief"));
+        Cli.Report report = Cli.runProtocol(assistant(), TestSupport.documents(), cases);
+        assertThat(report.rows()).hasSize(2);
+        assertThat(report.modelFailures()).isEqualTo(2);
+        assertThat(report.answersOk()).isZero();
+        assertThat(report.rows().get(0).result().status()).isEqualTo(Cli.STATUS_MODEL_FAILURE);
+    }
+
+    @Test
+    void warmUpReportsAnUnreachableModel() {
+        reply = completion("ок");
+        String base = "http://127.0.0.1:" + server.getAddress().getPort() + "/v1";
+        Answerer answerer = new OpenAiCompatibleAnswerer(base, "test-model", "", Duration.ofMillis(700), true);
+        assertThat(answerer.warmUp()).isGreaterThanOrEqualTo(0);
+        assertThat(lastRequest.get()).contains("\"max_tokens\":1");
+        status = 500;
+        assertThatThrownBy(answerer::warmUp).isInstanceOf(Answerer.ModelException.class);
     }
 
     @Test

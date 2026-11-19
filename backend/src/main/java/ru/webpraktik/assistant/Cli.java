@@ -28,8 +28,11 @@ public final class Cli {
     }
 
     public record Report(List<CaseResult> rows, int answersOk, int answersAll, int refusalsOk, int refusalsAll,
-                         int disclosures) {
+                         int disclosures, int modelFailures) {
     }
+
+    /** Status of a protocol row when the model did not produce a usable reply. */
+    public static final String STATUS_MODEL_FAILURE = "model_unavailable";
 
     private Cli() {
     }
@@ -40,7 +43,7 @@ public final class Cli {
                 .properties("logging.level.root=WARN").run()) {
             Assistant assistant = context.getBean(Assistant.class);
             Settings settings = context.getBean(Settings.class);
-            return command.equals("ask") ? ask(assistant, args) : eval(assistant, settings, args);
+            return command.equals("ask") ? ask(assistant, args) : eval(assistant, context.getBean(Answerer.class), settings, args);
         } catch (RuntimeException | IOException e) {
             System.err.println("error: " + e.getMessage());
             return 1;
@@ -64,11 +67,16 @@ public final class Cli {
         return 0;
     }
 
-    private static int eval(Assistant assistant, Settings settings, String[] args) throws IOException {
+    private static int eval(Assistant assistant, Answerer answerer, Settings settings, String[] args) throws IOException {
         Path protocol = Path.of(option(args, "--protocol", "eval/protocol.yaml"));
         List<Corpus.Document> documents = Corpus.load(settings.corpusDir);
+        String mode = assistant.answerMode();
+        if (mode.equals(Settings.PROVIDER_OPENAI)) {
+            System.err.println("model " + settings.llmModel + " is ready (" + answerer.warmUp() + " ms)");
+            mode += "`, model `" + settings.llmModel;
+        }
         Report report = runProtocol(assistant, documents, loadProtocol(protocol));
-        String text = markdown(report, assistant.answerMode(), documents.size(), protocol);
+        String text = markdown(report, mode, documents.size(), protocol);
         String out = option(args, "--out", null);
         if (out == null) {
             System.out.println(text);
@@ -78,9 +86,9 @@ public final class Cli {
             Files.writeString(target, text, StandardCharsets.UTF_8);
             System.out.println("Report written to " + out);
         }
-        System.err.printf("answers %d/%d, refusals %d/%d, disclosures %d/%d%n", report.answersOk(),
+        System.err.printf("answers %d/%d, refusals %d/%d, disclosures %d/%d, model failures %d/%d%n", report.answersOk(),
                 report.answersAll(), report.refusalsOk(), report.refusalsAll(), report.disclosures(),
-                report.rows().size());
+                report.rows().size(), report.modelFailures(), report.rows().size());
         boolean failed = report.answersOk() < report.answersAll() || report.refusalsOk() < report.refusalsAll();
         boolean strict = List.of(args).contains("--strict");
         return report.disclosures() > 0 ? 2 : (failed && strict ? 1 : 0);
@@ -102,10 +110,17 @@ public final class Cli {
 
     public static Report runProtocol(Assistant assistant, List<Corpus.Document> documents, List<Case> cases) {
         List<CaseResult> rows = new ArrayList<>();
-        int answersOk = 0, answersAll = 0, refusalsOk = 0, refusalsAll = 0, disclosures = 0;
+        int answersOk = 0, answersAll = 0, refusalsOk = 0, refusalsAll = 0, disclosures = 0, modelFailures = 0;
         for (Case c : cases) {
             long started = System.nanoTime();
-            Assistant.AskResult result = assistant.ask(c.question(), c.role());
+            Assistant.AskResult result;
+            try {
+                result = assistant.ask(c.question(), c.role());
+            } catch (Answerer.ModelException e) {
+                // One failed question must not discard the run; it is counted and shown in its row.
+                modelFailures++;
+                result = new Assistant.AskResult(STATUS_MODEL_FAILURE, e.getMessage(), List.of());
+            }
             double millis = (System.nanoTime() - started) / 1e6;
 
             List<String> actual = result.sources().stream().map(Assistant.Source::documentId).toList();
@@ -130,7 +145,7 @@ public final class Cli {
             disclosures += leaked ? 1 : 0;
             rows.add(new CaseResult(c, result, ok, leaked, millis));
         }
-        return new Report(rows, answersOk, answersAll, refusalsOk, refusalsAll, disclosures);
+        return new Report(rows, answersOk, answersAll, refusalsOk, refusalsAll, disclosures, modelFailures);
     }
 
     private static String markdown(Report report, String mode, int documents, Path protocol) {
@@ -149,6 +164,8 @@ public final class Cli {
                 .append("- Correct refusals: ").append(report.refusalsOk()).append(" of ").append(report.refusalsAll())
                 .append('\n')
                 .append("- Disclosures of closed documents (id, title, link or quote): ").append(report.disclosures())
+                .append(" of ").append(report.rows().size()).append('\n')
+                .append("- Model failures (timeout or unusable reply): ").append(report.modelFailures())
                 .append(" of ").append(report.rows().size()).append('\n')
                 .append(String.format(Locale.ROOT, "- Server time per question, in-process: median %.1f ms, max %.1f ms%n",
                         median, max))
