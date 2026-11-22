@@ -17,6 +17,7 @@ WORKDIR /app
 COPY --from=backend /build/target/assistant-backend.jar /app/assistant-backend.jar
 COPY --from=frontend /build/dist/ /app/dist/
 COPY backend/corpus/ /app/corpus/
+COPY backend/certs/ /app/certs/
 RUN mkdir /app/data && chown 10001:10001 /app/data
 ENV HOST=0.0.0.0 PORT=8080 FRONTEND_DIST=/app/dist CORPUS_DIR=/app/corpus DB_PATH=/app/data/assistant.db
 USER 10001:10001
