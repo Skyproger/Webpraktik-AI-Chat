@@ -29,6 +29,12 @@ public final class Settings {
     public final String llmBaseUrl;
     public final String llmModel;
     public final String llmApiKey;
+    /** PEM file with extra trusted certificate authorities for the model server. Null: JDK defaults only. */
+    public final Path llmCaCert;
+    /** GigaChat authorization key. Not empty: the Bearer token is obtained from GIGACHAT_OAUTH_URL. */
+    public final String gigachatAuthKey;
+    public final String gigachatScope;
+    public final String gigachatOauthUrl;
     public final Duration llmTimeout;
     public final boolean llmJsonMode;
     public final double minCoverage;
@@ -59,6 +65,14 @@ public final class Settings {
         llmBaseUrl = text(env, "LLM_BASE_URL", "").replaceAll("/+$", "");
         llmModel = text(env, "LLM_MODEL", "");
         llmApiKey = text(env, "LLM_API_KEY", "");
+        String caCert = text(env, "LLM_CA_CERT", "");
+        llmCaCert = caCert.isEmpty() ? null : Path.of(caCert);
+        gigachatAuthKey = text(env, "GIGACHAT_AUTH_KEY", "");
+        gigachatScope = text(env, "GIGACHAT_SCOPE", "GIGACHAT_API_PERS");
+        gigachatOauthUrl = text(env, "GIGACHAT_OAUTH_URL", GigaChatToken.DEFAULT_OAUTH_URL);
+        if (!gigachatAuthKey.isEmpty() && !llmApiKey.isEmpty()) {
+            throw new IllegalArgumentException("Set either LLM_API_KEY or GIGACHAT_AUTH_KEY, not both");
+        }
         if (llmProvider.equals(PROVIDER_OPENAI) && (llmBaseUrl.isEmpty() || llmModel.isEmpty())) {
             throw new IllegalArgumentException("LLM_PROVIDER=openai_compatible needs LLM_BASE_URL and LLM_MODEL");
         }

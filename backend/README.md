@@ -250,6 +250,32 @@ Step-by-step setup on Windows 11 with an NVIDIA GPU (in Russian): [docs/windows-
 `LLM_BASE_URL` decides where document passages are sent. Pointing it at an external service sends
 them outside the machine; for a closed contour it must be a local endpoint.
 
+### GigaChat (cloud, synthetic data only)
+
+GigaChat sends document passages to Sber's servers. Use it only with synthetic documents; corporate
+documents need the local model.
+
+```bash
+LLM_PROVIDER=openai_compatible
+LLM_BASE_URL=https://gigachat.devices.sberbank.ru/api/v1
+LLM_MODEL=GigaChat-2
+LLM_CA_CERT=certs/russian_trusted_root_ca.pem
+GIGACHAT_AUTH_KEY=        # "Authorization Key" from the GigaChat API project; keep it only in .env
+GIGACHAT_SCOPE=GIGACHAT_API_B2B
+```
+
+- With `GIGACHAT_AUTH_KEY` set, the server exchanges the key for an access token at
+  `GIGACHAT_OAUTH_URL` (default `https://ngw.devices.sberbank.ru:9443/api/v2/oauth`), caches it and
+  requests a new one a minute before it expires. `LLM_API_KEY` must then be empty.
+- GigaChat certificates chain to the Russian Trusted Root CA, which the JDK does not trust.
+  `LLM_CA_CERT` adds the certificates of a PEM file to the JDK ones. `certs/russian_trusted_root_ca.pem`
+  is that root (SHA-256 `D2:6D:2D:02:31:B7:C3:9F:92:CC:73:85:12:BA:54:10:35:19:E4:40:5D:68:B5:BD:70:3E:97:88:CA:8E:CF:31`,
+  from gu-st.ru).
+- Results on the synthetic protocol: [GigaChat-2](docs/measurements/2026-11-22-lab-run-gigachat-2.md),
+  [GigaChat-2-Pro](docs/measurements/2026-11-22-lab-run-gigachat-2-pro.md).
+- Tests do not read `backend/.env` (`ENV_FILE` points elsewhere under Maven), so a real key there is
+  never used by `./mvnw test`.
+
 ## Layout
 
 ```
@@ -260,6 +286,8 @@ src/main/java/ru/webpraktik/assistant/
   Answerer.java                  answer interface, Draft, Citation, ModelException
   ExtractiveAnswerer.java        answer mode without a model
   OpenAiCompatibleAnswerer.java  answer mode with a model
+  GigaChatToken.java             GigaChat access token from the authorization key
+  HttpClients.java               HTTP client with extra trusted certificate authorities
   Assistant.java                 question -> search -> answer -> sources / refusal
   Users.java, SessionStore.java  demo accounts and server-side sessions
   ApiController.java             JSON API
