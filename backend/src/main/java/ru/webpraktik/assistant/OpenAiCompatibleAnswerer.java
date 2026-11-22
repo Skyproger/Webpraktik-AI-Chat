@@ -16,6 +16,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.MappingIterator;
@@ -52,18 +53,24 @@ public final class OpenAiCompatibleAnswerer implements Answerer {
 
     private final URI url;
     private final String model;
-    private final String apiKey;
+    /** Value of the Bearer token, or an empty string for a server without authorization. */
+    private final Supplier<String> bearer;
     private final Duration timeout;
     private final boolean jsonMode;
     private final HttpClient client;
 
     public OpenAiCompatibleAnswerer(String baseUrl, String model, String apiKey, Duration timeout, boolean jsonMode) {
+        this(baseUrl, model, () -> apiKey, timeout, jsonMode, HttpClients.create(timeout, null));
+    }
+
+    public OpenAiCompatibleAnswerer(String baseUrl, String model, Supplier<String> bearer, Duration timeout,
+                                    boolean jsonMode, HttpClient client) {
         this.url = URI.create(baseUrl + "/chat/completions");
         this.model = model;
-        this.apiKey = apiKey;
+        this.bearer = bearer;
         this.timeout = timeout;
         this.jsonMode = jsonMode;
-        this.client = HttpClient.newBuilder().connectTimeout(timeout).build();
+        this.client = client;
     }
 
     @Override
@@ -123,8 +130,9 @@ public final class OpenAiCompatibleAnswerer implements Answerer {
                 .timeout(requestTimeout)
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(payload), StandardCharsets.UTF_8));
-        if (!apiKey.isEmpty()) {
-            request.header("Authorization", "Bearer " + apiKey);
+        String token = bearer.get();
+        if (!token.isEmpty()) {
+            request.header("Authorization", "Bearer " + token);
         }
         HttpResponse<String> response;
         try {

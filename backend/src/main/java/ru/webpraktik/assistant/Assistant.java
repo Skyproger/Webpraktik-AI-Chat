@@ -1,10 +1,13 @@
 package ru.webpraktik.assistant;
 
+import java.net.http.HttpClient;
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
 
 /**
  * Question -> answer with sources, or a neutral refusal.
@@ -45,8 +48,13 @@ public final class Assistant {
 
     public static Answerer buildAnswerer(Settings settings) {
         if (settings.llmProvider.equals(Settings.PROVIDER_OPENAI)) {
-            return new OpenAiCompatibleAnswerer(settings.llmBaseUrl, settings.llmModel, settings.llmApiKey,
-                    settings.llmTimeout, settings.llmJsonMode);
+            HttpClient client = HttpClients.create(settings.llmTimeout, settings.llmCaCert);
+            Supplier<String> bearer = settings.gigachatAuthKey.isEmpty()
+                    ? () -> settings.llmApiKey
+                    : new GigaChatToken(settings.gigachatOauthUrl, settings.gigachatAuthKey, settings.gigachatScope,
+                            settings.llmTimeout, client, Clock.systemUTC());
+            return new OpenAiCompatibleAnswerer(settings.llmBaseUrl, settings.llmModel, bearer,
+                    settings.llmTimeout, settings.llmJsonMode, client);
         }
         return new ExtractiveAnswerer(settings.minCoverage);
     }

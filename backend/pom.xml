@@ -53,6 +53,16 @@
 		<finalName>assistant-backend</finalName>
 		<plugins>
 			<plugin>
+				<!-- Tests must not read the developer's backend/.env (it may hold a real model key). -->
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-surefire-plugin</artifactId>
+				<configuration>
+					<systemPropertyVariables>
+						<ENV_FILE>target/no-env-in-tests</ENV_FILE>
+					</systemPropertyVariables>
+				</configuration>
+			</plugin>
+			<plugin>
 				<groupId>org.springframework.boot</groupId>
 				<artifactId>spring-boot-maven-plugin</artifactId>
 			</plugin>
