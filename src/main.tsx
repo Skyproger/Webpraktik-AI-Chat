@@ -55,6 +55,7 @@ function App() {
       </nav>
       <ChatHistory
         conversations={chat.conversations}
+        onTogglePin={chat.togglePin}
         activeId={section.id === 'chat' ? chat.chatId : undefined}
         onSelect={id => { chat.selectChat(id); openChat() }}
       />

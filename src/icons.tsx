@@ -14,6 +14,7 @@ const paths = {
   check: 'm5 12 4 4L19 6',
   lock: 'M7 10V7a5 5 0 1 1 10 0v3M5 10h14v11H5z',
   back: 'M20 12H5m6-6-6 6 6 6',
+  pin: 'M6 3h12l-2 2v6l3 4v2H5v-2l3-4V5Zm6 14v5',
   clock: 'M12 7v5l3 2m7-2a10 10 0 1 1-20 0 10 10 0 0 1 20 0Z',
 } as const
 

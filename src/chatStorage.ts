@@ -7,7 +7,19 @@ export type Turn = { question: string } & (
 
 export interface Conversation {
   id: string
+  pinned: boolean
   turns: Turn[]
+}
+
+export function toggleConversationPin(conversations: Conversation[], id: string): Conversation[] {
+  return conversations.map(chat => chat.id === id ? { ...chat, pinned: !chat.pinned } : chat)
+}
+
+export function groupConversations(conversations: Conversation[]) {
+  return {
+    pinned: conversations.filter(chat => chat.pinned),
+    recent: conversations.filter(chat => !chat.pinned),
+  }
 }
 
 const storageKey = 'webpraktik.chat-history.v1'
@@ -31,7 +43,7 @@ export function readHistory(): Conversation[] {
     return saved.flatMap((item: unknown) => {
       if (typeof item !== 'object' || item === null || !('id' in item) || typeof item.id !== 'string'
         || !('turns' in item) || !Array.isArray(item.turns) || !item.turns.length) return []
-      return [{ id: item.id, turns: item.turns.map(readTurn) }]
+      return [{ id: item.id, pinned: 'pinned' in item && item.pinned === true, turns: item.turns.map(readTurn) }]
     })
   } catch {
     return []
