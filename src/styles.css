@@ -178,8 +178,18 @@ progress { width: 100%; height: 9px; margin-top: 9px; accent-color: var(--accent
 .history summary, .profile summary { display: flex; align-items: center; gap: 8px; cursor: pointer; list-style: none; }
 .history summary::-webkit-details-marker, .profile summary::-webkit-details-marker { display: none; }
 .history summary { padding: 6px 9px; font-size: 13px; font-weight: 650; }
-.history summary svg:last-child { margin-left: auto; }
+.history summary svg:last-child { margin-left: auto; transform: rotate(180deg); transition: transform 180ms ease; }
+.history[open] summary svg:last-child { transform: rotate(0); }
 .history ul { list-style: none; padding: 0; margin: 5px 0 0; overflow: auto; }
+.history[open] ul { animation: history-reveal 220ms ease-out both; }
+@keyframes history-reveal {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .history[open] ul { animation: none; }
+  .history summary svg:last-child { transition: none; }
+}
 .history li + li { margin-top: 3px; }
 .history button { background: transparent; border: 0; color: inherit; border-radius: 7px; padding: 8px 9px; width: 100%; text-align: left; font-size: 13px; display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .history button:hover, .history button[aria-current] { background: #2a2c34; color: white; }
@@ -195,7 +205,8 @@ progress { width: 100%; height: 9px; margin-top: 9px; accent-color: var(--accent
 
 @media (max-width: 660px) {
   .history { position: relative; }
-  .history summary { justify-content: center; padding-inline: 0; }
-  .history summary span, .history summary svg:last-child { display: none; }
+  .history summary { justify-content: center; gap: 3px; padding-inline: 0; }
+  .history summary span { display: none; }
+  .history summary svg:last-child { margin-left: 0; }
   .history ul { position: absolute; z-index: 4; top: 38px; left: 46px; width: min(245px, calc(100vw - 65px)); max-height: 42dvh; padding: 6px; background: #101116; border: 1px solid #32333b; border-radius: 9px; }
 }
