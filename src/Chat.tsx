@@ -66,7 +66,6 @@ export function Chat({ chat }: { chat: ReturnType<typeof useChat> }) {
       <form className="composer" onSubmit={event => { event.preventDefault(); void submit(draft) }}>
         <Icon name="chat" size={21} />
         <input aria-label="Вопрос ассистенту" placeholder="Задать вопрос ассистенту…" value={draft} maxLength={1500} onChange={event => setDraft(event.target.value)} />
-        <kbd>Enter</kbd>
         <button className="primary" disabled={pending || !draft.trim()}><Icon name="send" size={17} /><span>Отправить</span></button>
       </form>
       {isDemo && <div className="footer-note"><Icon name="lock" size={13} /> Учебные данные · запросы обрабатываются в браузере</div>}
