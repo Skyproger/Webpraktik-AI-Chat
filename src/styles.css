@@ -174,26 +174,26 @@ progress { width: 100%; height: 9px; margin-top: 9px; accent-color: var(--accent
 
 .sidebar > :not(.history) { flex-shrink: 0; }
 .history { border-top: 1px solid #32333b; padding-top: 12px; min-height: 0; }
-.history[open] { display: flex; flex-direction: column; }
-.history summary, .profile summary { display: flex; align-items: center; gap: 8px; cursor: pointer; list-style: none; }
-.history summary::-webkit-details-marker, .profile summary::-webkit-details-marker { display: none; }
-.history summary { padding: 6px 9px; font-size: 13px; font-weight: 650; }
-.history summary svg:last-child { margin-left: auto; transform: rotate(180deg); transition: transform 180ms ease; }
-.history[open] summary svg:last-child { transform: rotate(0); }
-.history ul { list-style: none; padding: 0; margin: 5px 0 0; overflow: auto; }
-.history[open] ul { animation: history-reveal 220ms ease-out both; }
-@keyframes history-reveal {
-  from { opacity: 0; transform: translateY(-6px); }
-  to { opacity: 1; transform: translateY(0); }
-}
+.history-toggle, .profile summary { display: flex; align-items: center; gap: 8px; cursor: pointer; list-style: none; }
+.profile summary::-webkit-details-marker { display: none; }
+.history .history-toggle { appearance: none; background: transparent; border: 0; color: inherit; text-align: left; width: 100%; padding: 6px 9px; font-size: 13px; font-weight: 650; white-space: normal; overflow: visible; border-radius: 0; }
+.history .history-toggle:hover { background: transparent; }
+.history-toggle svg:last-child { margin-left: auto; transform: rotate(180deg); transition: transform 500ms cubic-bezier(.22, 1, .36, 1); }
+.history[data-expanded="true"] .history-toggle svg:last-child { transform: rotate(0); }
+.history-panel { display: grid; grid-template-rows: 0fr; opacity: 0; visibility: hidden; transition: grid-template-rows 550ms cubic-bezier(.22, 1, .36, 1), opacity 350ms ease, visibility 550ms; }
+.history[data-expanded="true"] .history-panel { grid-template-rows: 1fr; opacity: 1; visibility: visible; }
+.history ul { min-height: 0; list-style: none; padding: 0; margin: 0; overflow: hidden; }
+.history[data-expanded="true"] ul { overflow-y: auto; }
+.history li:first-child { margin-top: 5px; }
+.history li:last-child { margin-bottom: 2px; }
+.history ul { max-height: 42dvh; }
 @media (prefers-reduced-motion: reduce) {
-  .history[open] ul { animation: none; }
-  .history summary svg:last-child { transition: none; }
+  .history-panel, .history-toggle svg:last-child { transition: none; }
 }
 .history li + li { margin-top: 3px; }
-.history button { background: transparent; border: 0; color: inherit; border-radius: 7px; padding: 8px 9px; width: 100%; text-align: left; font-size: 13px; display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.history button:hover, .history button[aria-current] { background: #2a2c34; color: white; }
-.history button:focus-visible { outline-offset: -2px; }
+.history li button { background: transparent; border: 0; color: inherit; border-radius: 7px; padding: 8px 9px; width: 100%; text-align: left; font-size: 13px; display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.history li button:hover, .history li button[aria-current] { background: #2a2c34; color: white; }
+.history li button:focus-visible { outline-offset: -2px; }
 .history-empty { color: #aeb0bb; padding: 7px 9px; font-size: 12px; }
 .topbar { justify-content: space-between; }
 .profile { position: relative; color: #272a32; font-size: 13px; }
@@ -205,8 +205,11 @@ progress { width: 100%; height: 9px; margin-top: 9px; accent-color: var(--accent
 
 @media (max-width: 660px) {
   .history { position: relative; }
-  .history summary { justify-content: center; gap: 3px; padding-inline: 0; }
-  .history summary span { display: none; }
-  .history summary svg:last-child { margin-left: 0; }
-  .history ul { position: absolute; z-index: 4; top: 38px; left: 46px; width: min(245px, calc(100vw - 65px)); max-height: 42dvh; padding: 6px; background: #101116; border: 1px solid #32333b; border-radius: 9px; }
+  .history .history-toggle { justify-content: center; gap: 3px; padding-inline: 0; }
+  .history-toggle span { display: none; }
+  .history-toggle svg:last-child { margin-left: 0; }
+  .history-panel { position: absolute; z-index: 4; top: 38px; left: 46px; width: min(245px, calc(100vw - 65px)); background: #101116; border-radius: 9px; }
+  .history ul { padding-inline: 6px; }
+  .history li:first-child { margin-top: 6px; }
+  .history li:last-child { margin-bottom: 6px; }
 }
