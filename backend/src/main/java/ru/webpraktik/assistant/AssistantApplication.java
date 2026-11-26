@@ -56,6 +56,11 @@ public class AssistantApplication {
     }
 
     @Bean
+    HistoryStore historyStore(Settings settings) {
+        return new HistoryStore(settings.historyDbPath);
+    }
+
+    @Bean
     Users users(Settings settings) {
         return Users.load(settings.corpusDir.resolve("users.yaml"), settings.demoPassword);
     }

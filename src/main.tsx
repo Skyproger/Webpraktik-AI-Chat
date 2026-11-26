@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { Chat } from './Chat'
 import { ChatHistory } from './ChatHistory'
 import { Checklist, Documents, Meetings } from './Sections'
-import { isDemo } from './api'
+import { isDemo, loginUrl } from './api'
 import { Icon, Mark, type IconName } from './icons'
 import { useChat } from './useChat'
 import './styles.css'
@@ -49,13 +49,13 @@ function App() {
   return <div className="layout">
     <aside className="sidebar">
       <a className="brand" href="#chat"><Mark /><span>Корпоративный<br />ассистент</span></a>
-      <button className="primary new-chat" aria-label="Новый чат" onClick={() => { chat.newChat(); openChat() }}><Icon name="plus" size={22} /><span>Новый чат</span></button>
+      <button className="primary new-chat" aria-label="Новый чат" disabled={!chat.historyReady} onClick={() => { chat.newChat(); openChat() }}><Icon name="plus" size={22} /><span>Новый чат</span></button>
       <nav aria-label="Разделы">
         {(isDemo ? navigation : navigation.slice(0, 1)).map(item => <a key={item.id} href={'#' + item.id} aria-current={section.id === item.id ? 'page' : undefined} title={item.title}><Icon name={item.icon} /><span>{item.title}</span></a>)}
       </nav>
       <ChatHistory
         conversations={chat.conversations}
-        onTogglePin={chat.togglePin}
+        onTogglePin={id => void chat.togglePin(id)}
         activeId={section.id === 'chat' ? chat.chatId : undefined}
         onSelect={id => { chat.selectChat(id); openChat() }}
       />
@@ -70,7 +70,11 @@ function App() {
             <span>Профиль</span>
             <Icon name="down" size={14} />
           </summary>
-          <div className="profile-card"><strong>Сотрудник</strong><small>ООО «Вебпрактик»</small></div>
+          <div className="profile-card">
+            <strong>{chat.profile?.name ?? 'Сотрудник'}</strong>
+            <small>ООО «Вебпрактик»</small>
+            {loginUrl && <a className="secondary section-action" href={loginUrl}>Сменить аккаунт</a>}
+          </div>
         </details>
       </header>
       {section.id === 'chat' ? <Chat chat={chat} /> : <div className="section-page page">

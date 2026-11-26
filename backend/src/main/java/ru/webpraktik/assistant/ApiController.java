@@ -6,9 +6,11 @@ import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -42,13 +44,16 @@ public class ApiController {
     private final Assistant assistant;
     private final Users users;
     private final SessionStore sessions;
+    private final HistoryStore history;
 
-    public ApiController(Settings settings, Store store, Assistant assistant, Users users, SessionStore sessions) {
+    public ApiController(Settings settings, Store store, Assistant assistant, Users users, SessionStore sessions,
+                         HistoryStore history) {
         this.settings = settings;
         this.store = store;
         this.assistant = assistant;
         this.users = users;
         this.sessions = sessions;
+        this.history = history;
     }
 
     @GetMapping("/health")
@@ -89,10 +94,31 @@ public class ApiController {
         return Map.of("user", require(request));
     }
 
+    @GetMapping("/api/chats")
+    public Map<String, Object> chats(HttpServletRequest request) {
+        Users.User user = require(request);
+        return Map.of("user", user, "chats", history.list(user.login()));
+    }
+
+    @PostMapping(path = "/api/chats/{id}/pin", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public Map<String, Boolean> pin(HttpServletRequest request, @PathVariable String id,
+                                    @RequestBody(required = false) byte[] body) {
+        Users.User user = require(request);
+        JsonNode json = object(body);
+        requireSameAccount(user, json);
+        JsonNode pinned = json.path("pinned");
+        if (!pinned.isBoolean()) {
+            throw new ApiException(400, "invalid_request", "Поле 'pinned' должно быть логическим.");
+        }
+        history.setPinned(user.login(), uuid(id, "id"), pinned.booleanValue());
+        return Map.of("pinned", pinned.booleanValue());
+    }
+
     @PostMapping("/api/ask")
     public AskResponse ask(HttpServletRequest request, @RequestBody(required = false) byte[] body) {
         Users.User user = require(request); // 401 is decided before the body is looked at
-        String question = string(object(body), "question");
+        JsonNode json = object(body);
+        String question = string(json, "question");
         if (question == null || question.isBlank()) {
             throw new ApiException(400, "invalid_request", "Вопрос не должен быть пустым.");
         }
@@ -100,10 +126,20 @@ public class ApiController {
             throw new ApiException(400, "invalid_request",
                     "Вопрос не должен быть длиннее " + MAX_QUESTION_CHARS + " символов.");
         }
+        question = question.strip();
+        String chatId = string(json, "chat_id");
+        String turnId = string(json, "turn_id");
+        if (chatId != null || turnId != null) {
+            requireSameAccount(user, json);
+            chatId = uuid(chatId, "chat_id");
+            turnId = uuid(turnId, "turn_id");
+            AskResponse saved = history.begin(user.login(), chatId, turnId, question);
+            if (saved != null) return saved;
+        }
         long started = System.nanoTime();
         Assistant.AskResult result;
         try {
-            result = assistant.ask(question.strip(), user.role());
+            result = assistant.ask(question, user.role());
         } catch (Answerer.ModelException e) {
             log.warn("model failure: role={} reason={}", user.role(), e.getMessage());
             throw new ApiException(503, "model_unavailable", "Модель не ответила. Повторите запрос.");
@@ -112,9 +148,11 @@ public class ApiController {
         log.info("ask: role={} status={} sources={} ms={}", user.role(), result.status(), result.sources().size(),
                 (System.nanoTime() - started) / 1_000_000);
         String base = baseUrl(request);
-        return new AskResponse(result.status(), result.answer(), result.sources().stream()
+        AskResponse response = new AskResponse(result.status(), result.answer(), result.sources().stream()
                 .map(s -> new SourceDto(s.documentId(), s.title(), base + s.url(), s.version(), s.excerpt()))
                 .toList());
+        if (chatId == null) return response;
+        return history.finish(user.login(), chatId, turnId, question, response);
     }
 
     @GetMapping("/api/documents")
@@ -141,6 +179,23 @@ public class ApiController {
         body.put("sections", document.sections().stream()
                 .map(s -> Map.of("anchor", s.anchor(), "heading", s.heading(), "text", s.text())).toList());
         return body;
+    }
+
+    private static void requireSameAccount(Users.User user, JsonNode json) {
+        if (!user.login().equals(string(json, "account_login"))) {
+            throw new ApiException(401, "session_changed", "Учётная запись изменилась. Войдите снова.");
+        }
+    }
+
+    private static String uuid(String value, String field) {
+        try {
+            if (value != null && value.length() == 36 && UUID.fromString(value).toString().equals(value)) {
+                return value;
+            }
+        } catch (IllegalArgumentException e) {
+            // Invalid UUID.
+        }
+        throw new ApiException(400, "invalid_request", "Поле '" + field + "' должно быть UUID.");
     }
 
     private Users.User require(HttpServletRequest request) {

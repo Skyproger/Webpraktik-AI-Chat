@@ -33,7 +33,7 @@ export function Chat({ chat }: { chat: ReturnType<typeof useChat> }) {
           </button>)}
         </div>}
         <div className="turns" aria-live="polite" aria-relevant="additions text">
-          {turns.map((turn, index) => <div className="turn" key={index}>
+          {turns.map((turn, index) => <div className="turn" key={turn.id ?? index}>
             <div className="question-row"><p>{turn.question}</p><span className="user-mark"><Icon name="user" size={17} /></span></div>
             <div className="answer-row">
               <Mark />
@@ -41,7 +41,7 @@ export function Chat({ chat }: { chat: ReturnType<typeof useChat> }) {
                 <strong className="answer-label">Ассистент</strong>
                 {turn.state === 'pending' && <p className="pending"><span /> Ищу в доступных материалах…</p>}
                 {turn.state === 'error' && <>
-                  <p>Не удалось получить ответ. Ваш вопрос сохранён.</p>
+                  <p>Не удалось получить ответ. Попробуйте ещё раз.</p>
                   <button className="secondary retry" disabled={pending} onClick={() => void submit(turn.question, index)}>Повторить запрос</button>
                 </>}
                 {turn.state === 'complete' && <>
@@ -63,10 +63,16 @@ export function Chat({ chat }: { chat: ReturnType<typeof useChat> }) {
       </div>
     </div>
     <footer className="chat-footer">
+      {!chat.historyReady && <div className="footer-note" role="status">
+        {chat.historyState === 'error'
+          ? <>Не удалось загрузить историю. <button className="secondary" onClick={chat.retryHistory}>Повторить</button></>
+          : 'Загружаем историю чатов…'}
+      </div>}
+      {chat.pinError && <p className="footer-note" role="alert">Не удалось сохранить закрепление. Попробуйте ещё раз.</p>}
       <form className="composer" onSubmit={event => { event.preventDefault(); void submit(draft) }}>
         <Icon name="chat" size={21} />
         <input aria-label="Вопрос ассистенту" placeholder="Задать вопрос ассистенту…" value={draft} maxLength={1500} onChange={event => setDraft(event.target.value)} />
-        <button className="primary" disabled={pending || !draft.trim()}><Icon name="send" size={17} /><span>Отправить</span></button>
+        <button className="primary" disabled={!chat.historyReady || pending || !draft.trim()}><Icon name="send" size={17} /><span>Отправить</span></button>
       </form>
       {isDemo && <div className="footer-note"><Icon name="lock" size={13} /> Учебные данные · запросы обрабатываются в браузере</div>}
     </footer>

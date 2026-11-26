@@ -12,7 +12,9 @@ export type AskResponse =
 
 export const insufficientAnswer = 'В доступных материалах нет подтверждённого ответа'
 const endpoint = import.meta.env.VITE_ASK_URL?.trim()
-export const isDemo = !endpoint
+const askUrl = endpoint ? new URL(endpoint, location.href) : undefined
+export const isDemo = !askUrl
+export const loginUrl = askUrl && new URL('../login', askUrl).href
 let simulateFailure = isDemo && import.meta.env.VITE_DEMO_ERROR_ONCE === 'true'
 
 function isSource(value: unknown): value is Source {
@@ -62,17 +64,40 @@ function shortWait(signal: AbortSignal) {
   })
 }
 
-export async function ask(question: string, account: Account, signal: AbortSignal): Promise<AskResponse> {
-  if (endpoint) {
-    const response = await fetch(endpoint, {
+type SavedTurn = { chatId: string; turnId: string; login: string }
+
+async function serverRequest(url: URL, signal: AbortSignal, body?: object): Promise<unknown> {
+  const response = await fetch(url, {
+    credentials: 'include',
+    ...(body && {
       method: 'POST',
-      credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ question }),
-      signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
-    })
-    if (!response.ok) throw new Error('Запрос не выполнен')
-    return parseResponse(await response.json())
+      body: JSON.stringify(body),
+    }),
+    signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
+  })
+  if (response.status === 401 && loginUrl) location.replace(loginUrl)
+  if (!response.ok) throw new Error('Запрос не выполнен')
+  return response.json()
+}
+
+export async function loadAccountHistory(signal: AbortSignal) {
+  return serverRequest(new URL('chats', askUrl), signal)
+}
+
+export async function setAccountPin(chatId: string, login: string, pinned: boolean, signal: AbortSignal) {
+  await serverRequest(new URL(`chats/${encodeURIComponent(chatId)}/pin`, askUrl), signal, {
+    account_login: login,
+    pinned,
+  })
+}
+
+export async function ask(question: string, account: Account, signal: AbortSignal, savedTurn?: SavedTurn): Promise<AskResponse> {
+  if (askUrl) {
+    const body = savedTurn
+      ? { question, chat_id: savedTurn.chatId, turn_id: savedTurn.turnId, account_login: savedTurn.login }
+      : { question }
+    return parseResponse(await serverRequest(askUrl, signal, body))
   }
 
   await shortWait(signal)

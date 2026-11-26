@@ -9,6 +9,7 @@ import java.net.http.HttpResponse;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -61,6 +62,43 @@ class ApiTest {
         assertThat(body.path("error").path("code").stringValue()).isEqualTo(code);
         assertThat(body.path("error").path("message").stringValue()).isNotBlank();
         assertThat(body.has("status")).isFalse();
+    }
+
+    @Test
+    void chatHistoryAndPinsBelongToTheAuthenticatedAccount() throws Exception {
+        String chatId = UUID.randomUUID().toString();
+        String turnId = UUID.randomUUID().toString();
+        String manager = login("manager");
+        String newcomer = login("newcomer");
+        String question = """
+                {"question":"Как согласовать скидку для клиента?", "chat_id":"%s",
+                 "turn_id":"%s", "account_login":"manager"}
+                """.formatted(chatId, turnId);
+
+        assertError(send("GET", url("/api/chats"), null, Map.of()), 401, "unauthenticated");
+        HttpResponse<String> answered = ask(manager, question);
+        assertThat(answered.statusCode()).isEqualTo(200);
+        assertThat(json(answered).path("status").stringValue()).isEqualTo("answered");
+        assertThat(ask(manager, question).body()).isEqualTo(answered.body());
+        assertError(ask(newcomer, question), 401, "session_changed");
+
+        String path = "/api/chats/" + chatId + "/pin";
+        assertError(send("POST", url(path), "{\"account_login\":\"newcomer\",\"pinned\":true}",
+                Map.of("Cookie", newcomer, "Content-Type", "application/json")), 404, "not_found");
+        assertThat(send("POST", url(path), "{\"account_login\":\"manager\",\"pinned\":true}",
+                Map.of("Cookie", manager, "Content-Type", "application/json")).statusCode()).isEqualTo(200);
+
+        String anotherSession = login("manager");
+        var restored = json(send("GET", url("/api/chats"), null, Map.of("Cookie", anotherSession)));
+        assertThat(restored.path("user").path("login").stringValue()).isEqualTo("manager");
+        var saved = restored.path("chats").get(0);
+        assertThat(saved.path("id").stringValue()).isEqualTo(chatId);
+        assertThat(saved.path("pinned").booleanValue()).isTrue();
+        assertThat(saved.path("turns").size()).isEqualTo(1);
+        assertThat(saved.path("turns").get(0).path("response")).isEqualTo(json(answered));
+
+        String otherHistory = send("GET", url("/api/chats"), null, Map.of("Cookie", newcomer)).body();
+        assertThat(otherHistory).doesNotContain(chatId).doesNotContain("Как согласовать скидку для клиента?");
     }
 
     @Test

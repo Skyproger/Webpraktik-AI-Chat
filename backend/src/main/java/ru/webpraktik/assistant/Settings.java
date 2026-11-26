@@ -18,6 +18,7 @@ public final class Settings {
     public final boolean demoPasswordGenerated;
     public final Path corpusDir;
     public final Path dbPath;
+    public final Path historyDbPath;
     public final List<String> corsOrigins;
     /** Directory with the built interface (npm run build). Empty: the interface is served elsewhere. */
     public final String frontendDist;
@@ -53,6 +54,10 @@ public final class Settings {
         demoPassword = password;
         corpusDir = Path.of(text(env, "CORPUS_DIR", "corpus"));
         dbPath = Path.of(text(env, "DB_PATH", "data/assistant.db"));
+        historyDbPath = Path.of(text(env, "HISTORY_DB_PATH", dbPath + ".history"));
+        if (historyDbPath.toAbsolutePath().normalize().equals(dbPath.toAbsolutePath().normalize())) {
+            throw new IllegalArgumentException("HISTORY_DB_PATH must differ from DB_PATH");
+        }
         corsOrigins = Arrays.stream(text(env, "CORS_ORIGINS", "http://localhost:5173").split(","))
                 .map(String::trim).filter(origin -> !origin.isEmpty()).toList();
         frontendDist = text(env, "FRONTEND_DIST", "");
