@@ -20,11 +20,11 @@ export function Chat({ chat }: { chat: ReturnType<typeof useChat> }) {
   return <section className="chat page">
     <div className="chat-scroll">
       <div className="chat-content">
-        <div className="chat-intro">
+        {turns.length === 0 && <div className="chat-intro">
           <Mark className="hero-mark" />
           <h1>Чем могу помочь?</h1>
           <p>Найду нужную информацию в корпоративных документах,<br className="wide-break" /> регламентах и инструкциях.</p>
-        </div>
+        </div>}
         {isDemo && <div className="suggestions" aria-label="Примеры вопросов">
           {suggestions.map(suggestion => <button className="suggestion" key={suggestion.title} disabled={pending} onClick={() => void submit(suggestion.question)}>
             <span className="suggestion-top"><Icon name={suggestion.icon} size={18} /><Icon name="arrow" size={16} /></span>

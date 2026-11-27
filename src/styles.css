@@ -206,7 +206,13 @@ progress { width: 100%; height: 9px; margin-top: 9px; accent-color: var(--accent
 }
 .history-groups { min-height: 0; max-height: 42dvh; overflow: auto; }
 .history-groups > section { margin: 5px 0 2px; }
-.history-group-title { color: #ff816d; font-size: 11px; font-weight: 900; padding: 5px 9px; }
+.history-group-title { color: #ff816d; font-size: 14px; font-weight: 900; padding: 5px 9px; }
+[data-history-group="recent"] .history-group-title::before {
+  content: "";
+  display: block;
+  border-top: 1px solid currentColor;
+  margin-bottom: 7px;
+}
 .history ul { list-style: none; padding: 0; margin: 0; }
 .history-entry {
   display: grid;
